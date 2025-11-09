@@ -6,99 +6,99 @@ import java.util.Collection;
 public class TripletDeque<E> implements Deque<E>, Containerable {
 
     private static class Container<T> {
-        Object[] data;
-        Container<T> next;
-        Container<T> prev;
-        int count;
+        Object[] bucket;
+        Container<T> following;
+        Container<T> previous;
+        int counter;
 
         Container(int capacity) {
-            data = new Object[capacity];
-            count = 0;
+            bucket = new Object[capacity];
+            counter = 0;
         }
 
-        void addFirst(T element) {
-            for (int i = count; i > 0; i--) {
-                data[i] = data[i-1];
+        T removeAt(int pos) {
+            T item = (T) bucket[pos];
+            for (int idx = pos; idx < counter - 1; idx++) {
+                bucket[idx] = bucket[idx + 1];
             }
-            data[0] = element;
-            count++;
-        }
-
-        void addLast(T element) {
-            data[count] = element;
-            count++;
-        }
-
-        T removeFirst() {
-            if (count == 0) {
-                throw new NoSuchElementException();
-            }
-            T element = (T) data[0];
-            for (int i = 0; i < count - 1; i++) {
-                data[i] = data[i+1];
-            }
-            data[count-1] = null;
-            count--;
-            return element;
-        }
-
-        T removeLast() {
-            if (count == 0) {
-                throw new NoSuchElementException();
-            }
-            T element = (T) data[count-1];
-            data[count-1] = null;
-            count--;
-            return element;
-        }
-
-        T getFirst() {
-            if (count == 0) {
-                throw new NoSuchElementException();
-            }
-            return (T) data[0];
-        }
-
-        T getLast() {
-            if (count == 0) {
-                throw new NoSuchElementException();
-            }
-            return (T) data[count-1];
-        }
-
-        boolean isFull() {
-            return count == data.length;
-        }
-
-        boolean isEmpty() {
-            return count == 0;
+            bucket[counter - 1] = null;
+            counter--;
+            return item;
         }
 
         int findElement(Object o) {
-            for (int i = 0; i < count; i++) {
-                if (Objects.equals(o, data[i])) {
-                    return i;
+            for (int idx = 0; idx < counter; idx++) {
+                if (Objects.equals(o, bucket[idx])) {
+                    return idx;
                 }
             }
             return -1;
         }
 
-        T removeAt(int index) {
-            T element = (T) data[index];
-            for (int i = index; i < count - 1; i++) {
-                data[i] = data[i+1];
+        boolean isEmpty() {
+            return counter == 0;
+        }
+
+        boolean isFull() {
+            return counter == bucket.length;
+        }
+
+        T getLast() {
+            if (counter == 0) {
+                throw new NoSuchElementException();
             }
-            data[count-1] = null;
-            count--;
-            return element;
+            return (T) bucket[counter - 1];
+        }
+
+        T getFirst() {
+            if (counter == 0) {
+                throw new NoSuchElementException();
+            }
+            return (T) bucket[0];
+        }
+
+        T removeLast() {
+            if (counter == 0) {
+                throw new NoSuchElementException();
+            }
+            T item = (T) bucket[counter - 1];
+            bucket[counter - 1] = null;
+            counter--;
+            return item;
+        }
+
+        T removeFirst() {
+            if (counter == 0) {
+                throw new NoSuchElementException();
+            }
+            T item = (T) bucket[0];
+            for (int idx = 0; idx < counter - 1; idx++) {
+                bucket[idx] = bucket[idx + 1];
+            }
+            bucket[counter - 1] = null;
+            counter--;
+            return item;
+        }
+
+        void addLast(T element) {
+            bucket[counter] = element;
+            counter++;
+        }
+
+        void addFirst(T element) {
+            for (int idx = counter; idx > 0; idx--) {
+                bucket[idx] = bucket[idx - 1];
+            }
+            bucket[0] = element;
+            counter++;
         }
     }
 
-    private Container<E> firstContainer;
-    private Container<E> lastContainer;
-    private int containerCapacity;
-    private int maxSize;
-    private int size;
+    private Container<E> head;
+    private Container<E> tail;
+    private int segmentSize;
+    private int limit;
+    private int total;
 
     public TripletDeque() {
         this(1000, 5);
@@ -109,47 +109,27 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
     }
 
     public TripletDeque(int maxSize, int containerCapacity) {
-        this.maxSize = maxSize;
-        this.containerCapacity = containerCapacity;
-        this.size = 0;
-        firstContainer = new Container<>(containerCapacity);
-        lastContainer = firstContainer;
+        this.limit = maxSize;
+        this.segmentSize = containerCapacity;
+        this.total = 0;
+        head = new Container<>(segmentSize);
+        tail = head;
     }
 
     @Override
     public Object[] getContainerByIndex(int index) {
-        Container<E> current = firstContainer;
-        for (int i = 0; i < index; i++) {
-            if (current == null) {
+        Container<E> node = head;
+        for (int step = 0; step < index; step++) {
+            if (node == null) {
                 return null;
             }
-            current = current.next;
+            node = node.following;
         }
-        if (current != null) {
-            return current.data;
+        if (node != null) {
+            return node.bucket;
         } else {
             return null;
         }
-    }
-
-    @Override
-    public void addFirst(E e) {
-        if (e == null) {
-            throw new NullPointerException();
-        }
-        if (size >= maxSize) {
-            throw new IllegalStateException("Deque is full");
-        }
-
-        if (firstContainer.isFull()) {
-            Container<E> newContainer = new Container<>(containerCapacity);
-            newContainer.next = firstContainer;
-            firstContainer.prev = newContainer;
-            firstContainer = newContainer;
-        }
-
-        firstContainer.addFirst(e);
-        size++;
     }
 
     @Override
@@ -157,32 +137,39 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
         if (e == null) {
             throw new NullPointerException();
         }
-        if (size >= maxSize) {
+        if (total >= limit) {
             throw new IllegalStateException("Очередь заполнена!");
         }
 
-        if (lastContainer.isFull()) {
-            Container<E> newContainer = new Container<>(containerCapacity);
-            newContainer.prev = lastContainer;
-            lastContainer.next = newContainer;
-            lastContainer = newContainer;
+        if (tail.isFull()) {
+            Container<E> fresh = new Container<>(segmentSize);
+            fresh.previous = tail;
+            tail.following = fresh;
+            tail = fresh;
         }
 
-        lastContainer.addLast(e);
-        size++;
+        tail.addLast(e);
+        total++;
     }
 
     @Override
-    public boolean offerFirst(E e) {
+    public void addFirst(E e) {
         if (e == null) {
-            return false;
+            throw new NullPointerException();
         }
-        try {
-            addFirst(e);
-            return true;
-        } catch (Exception ex) {
-            return false;
+        if (total >= limit) {
+            throw new IllegalStateException("Deque is full");
         }
+
+        if (head.isFull()) {
+            Container<E> fresh = new Container<>(segmentSize);
+            fresh.following = head;
+            head.previous = fresh;
+            head = fresh;
+        }
+
+        head.addFirst(e);
+        total++;
     }
 
     @Override
@@ -199,48 +186,52 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
     }
 
     @Override
-    public E removeFirst() {
-        if (size == 0) {
-            throw new NoSuchElementException();
+    public boolean offerFirst(E e) {
+        if (e == null) {
+            return false;
         }
-        E element = firstContainer.removeFirst();
-        size--;
-        if (firstContainer.isEmpty() && firstContainer.next != null) {
-            firstContainer = firstContainer.next;
-            firstContainer.prev = null;
+        try {
+            addFirst(e);
+            return true;
+        } catch (Exception ex) {
+            return false;
         }
-        return element;
     }
 
     @Override
     public E removeLast() {
-        if (size == 0) {
+        if (total == 0) {
             throw new NoSuchElementException();
         }
 
-        E element = lastContainer.removeLast();
-        size--;
+        E item = tail.removeLast();
+        total--;
 
-        if (lastContainer.isEmpty() && lastContainer.prev != null) {
-            lastContainer = lastContainer.prev;
-            lastContainer.next = null;
+        if (tail.isEmpty() && tail.previous != null) {
+            tail = tail.previous;
+            tail.following = null;
         }
 
-        return element;
+        return item;
     }
 
     @Override
-    public E pollFirst() {
-        if (size == 0) {
-            return null;
-        } else {
-            return removeFirst();
+    public E removeFirst() {
+        if (total == 0) {
+            throw new NoSuchElementException();
         }
+        E item = head.removeFirst();
+        total--;
+        if (head.isEmpty() && head.following != null) {
+            head = head.following;
+            head.previous = null;
+        }
+        return item;
     }
 
     @Override
     public E pollLast() {
-        if (size == 0) {
+        if (total == 0) {
             return null;
         } else {
             return removeLast();
@@ -248,60 +239,46 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
     }
 
     @Override
-    public E getFirst() {
-        if (size == 0) {
-            throw new NoSuchElementException();
+    public E pollFirst() {
+        if (total == 0) {
+            return null;
+        } else {
+            return removeFirst();
         }
-        return firstContainer.getFirst();
     }
 
     @Override
     public E getLast() {
-        if (size == 0) {
+        if (total == 0) {
             throw new NoSuchElementException();
         }
-        return lastContainer.getLast();
+        return tail.getLast();
     }
 
     @Override
-    public E peekFirst() {
-        if (size == 0) {
-            return null;
-        } else {
-            return firstContainer.getFirst();
+    public E getFirst() {
+        if (total == 0) {
+            throw new NoSuchElementException();
         }
+        return head.getFirst();
     }
 
     @Override
     public E peekLast() {
-        if (size == 0) {
+        if (total == 0) {
             return null;
         } else {
-            return lastContainer.getLast();
+            return tail.getLast();
         }
     }
 
     @Override
-    public boolean removeFirstOccurrence(Object o) {
-        if (o == null) {
-            return false;
+    public E peekFirst() {
+        if (total == 0) {
+            return null;
+        } else {
+            return head.getFirst();
         }
-
-        Container<E> current = firstContainer;
-        while (current != null) {
-            int index = current.findElement(o);
-            if (index != -1) {
-                current.removeAt(index);
-                size--;
-
-                if (current.isEmpty()) {
-                    removeContainer(current);
-                }
-                return true;
-            }
-            current = current.next;
-        }
-        return false;
     }
 
     @Override
@@ -310,40 +287,63 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
             return false;
         }
 
-        Container<E> current = lastContainer;
-        while (current != null) {
-            int index = current.findElement(o);
-            if (index != -1) {
-                current.removeAt(index);
-                size--;
+        Container<E> node = tail;
+        while (node != null) {
+            int pos = node.findElement(o);
+            if (pos != -1) {
+                node.removeAt(pos);
+                total--;
 
-                if (current.isEmpty()) {
-                    removeContainer(current);
+                if (node.isEmpty()) {
+                    detachContainer(node);
                 }
                 return true;
             }
-            current = current.prev;
+            node = node.previous;
         }
         return false;
     }
 
-    private void removeContainer(Container<E> container) {
-        if (container.prev != null) {
-            container.prev.next = container.next;
-        }
-        if (container.next != null) {
-            container.next.prev = container.prev;
-        }
-        if (container == firstContainer) {
-            firstContainer = container.next;
-        }
-        if (container == lastContainer) {
-            lastContainer = container.prev;
+    @Override
+    public boolean removeFirstOccurrence(Object o) {
+        if (o == null) {
+            return false;
         }
 
-        if (firstContainer == null) {
-            firstContainer = new Container<>(containerCapacity);
-            lastContainer = firstContainer;
+        Container<E> node = head;
+        while (node != null) {
+            int pos = node.findElement(o);
+            if (pos != -1) {
+                node.removeAt(pos);
+                total--;
+
+                if (node.isEmpty()) {
+                    detachContainer(node);
+                }
+                return true;
+            }
+            node = node.following;
+        }
+        return false;
+    }
+
+    private void detachContainer(Container<E> blk) {
+        if (blk.previous != null) {
+            blk.previous.following = blk.following;
+        }
+        if (blk.following != null) {
+            blk.following.previous = blk.previous;
+        }
+        if (blk == head) {
+            head = blk.following;
+        }
+        if (blk == tail) {
+            tail = blk.previous;
+        }
+
+        if (head == null) {
+            head = new Container<>(segmentSize);
+            tail = head;
         }
     }
 
@@ -399,36 +399,36 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
             return false;
         }
 
-        Container<E> current = firstContainer;
-        while (current != null) {
-            if (current.findElement(o) != -1) {
+        Container<E> node = head;
+        while (node != null) {
+            if (node.findElement(o) != -1) {
                 return true;
             }
-            current = current.next;
+            node = node.following;
         }
         return false;
     }
 
     @Override
     public int size() {
-        return size;
+        return total;
     }
 
     @Override
     public boolean isEmpty() {
-        return size == 0;
+        return total == 0;
     }
 
     @Override
     public Iterator<E> iterator() {
         return new Iterator<E>() {
-            private Container<E> currentContainer = firstContainer;
-            private int currentIndex = 0;
-            private int elementsReturned = 0;
+            private Container<E> currNode = head;
+            private int currIndex = 0;
+            private int emitted = 0;
 
             @Override
             public boolean hasNext() {
-                return elementsReturned < size;
+                return emitted < total;
             }
 
             @Override
@@ -437,18 +437,23 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
                     throw new NoSuchElementException();
                 }
 
-                while (currentIndex >= currentContainer.count) {
-                    currentContainer = currentContainer.next;
-                    currentIndex = 0;
-                    if (currentContainer == null) {
+                while (currIndex >= currNode.counter) {
+                    currNode = currNode.following;
+                    currIndex = 0;
+                    if (currNode == null) {
                         throw new NoSuchElementException();
                     }
                 }
 
-                E element = (E) currentContainer.data[currentIndex];
-                currentIndex++;
-                elementsReturned++;
-                return element;
+                E item = (E) currNode.bucket[currIndex];
+                currIndex++;
+                emitted++;
+                return item;
+            }
+
+            @Override
+            public void remove() {
+                throw new UnsupportedOperationException("Iterator.remove() не реализован");
             }
         };
     }
@@ -460,9 +465,9 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
 
     @Override
     public void clear() {
-        firstContainer = new Container<>(containerCapacity);
-        lastContainer = firstContainer;
-        size = 0;
+        head = new Container<>(segmentSize);
+        tail = head;
+        total = 0;
     }
 
     @Override
@@ -475,27 +480,27 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
 
     @Override
     public Object[] toArray() {
-        Object[] array = new Object[size];
+        Object[] result = new Object[total];
         Iterator<E> it = iterator();
-        for (int i = 0; i < size; i++) {
-            array[i] = it.next();
+        for (int idx = 0; idx < total; idx++) {
+            result[idx] = it.next();
         }
-        return array;
+        return result;
     }
 
     @Override
     public <T> T[] toArray(T[] a) {
-        if (a.length < size) {
-            a = (T[]) java.lang.reflect.Array.newInstance(a.getClass().getComponentType(), size);
+        if (a.length < total) {
+            a = (T[]) java.lang.reflect.Array.newInstance(a.getClass().getComponentType(), total);
         }
 
         Iterator<E> it = iterator();
-        for (int i = 0; i < size; i++) {
-            a[i] = (T) it.next();
+        for (int idx = 0; idx < total; idx++) {
+            a[idx] = (T) it.next();
         }
 
-        if (a.length > size) {
-            a[size] = null;
+        if (a.length > total) {
+            a[total] = null;
         }
 
         return a;
@@ -527,8 +532,8 @@ public class TripletDeque<E> implements Deque<E>, Containerable {
         boolean changed = false;
         Iterator<E> it = iterator();
         while (it.hasNext()) {
-            E element = it.next();
-            if (!c.contains(element)) {
+            E item = it.next();
+            if (!c.contains(item)) {
                 it.remove();
                 changed = true;
             }
