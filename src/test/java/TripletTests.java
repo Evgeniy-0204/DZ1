@@ -8,7 +8,7 @@ import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class TripletDequeTest {
+public class TripletTests {
 
     private Deque<String> tQueue = new TripletDeque<>();
     private Containerable cQueue = (Containerable) tQueue;
